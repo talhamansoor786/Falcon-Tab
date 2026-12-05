@@ -1,0 +1,10 @@
+{
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["vendor/*"]
+    },
+    "jsx": "react"
+  },
+  "include": ["vendor/**/*", "src/**/*"]
+}

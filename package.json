@@ -1,0 +1,11 @@
+{
+  "name": "falcon-tab",
+  "private": true,
+  "description": "Falcon Tab new-tab Chrome extension (weatherfx bundle is built from weatherfx/vendor sources)",
+  "scripts": {
+    "build:weatherfx": "node weatherfx/build.js"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}

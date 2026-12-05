@@ -1,0 +1,84 @@
+/*
+ * weatherfx utility CSS — the vendored canvas components style themselves
+ * with a small set of Tailwind utility classes; this replicates exactly the
+ * classes used by weatherfx/vendor/components/*.tsx so the bundle works
+ * without a CSS framework.
+ */
+
+.weatherfx-host {
+  --wf-z: 0;
+}
+
+/* Scene root rendered by every canvas component */
+.weatherfx-host .fixed {
+  position: fixed;
+}
+.weatherfx-host .absolute {
+  position: absolute;
+}
+.weatherfx-host .inset-0 {
+  inset: 0;
+}
+.weatherfx-host .z-0 {
+  z-index: 0;
+}
+.weatherfx-host .z-20 {
+  z-index: 20;
+}
+.weatherfx-host .w-full {
+  width: 100%;
+}
+.weatherfx-host .h-full {
+  height: 100%;
+}
+.weatherfx-host .block {
+  display: block;
+}
+.weatherfx-host .overflow-hidden {
+  overflow: hidden;
+}
+.weatherfx-host .pointer-events-none {
+  pointer-events: none;
+}
+.weatherfx-host .select-none {
+  user-select: none;
+  -webkit-user-select: none;
+}
+.weatherfx-host .transition-\[background\] {
+  transition-property: background;
+}
+.weatherfx-host .duration-700 {
+  transition-duration: 0.7s;
+}
+
+/* Full-page background host: sits above #custom-bg-layer, below content */
+#weatherfx-fullbg {
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  overflow: hidden;
+  pointer-events: none;
+}
+#weatherfx-fullbg > div,
+#weatherfx-fullbg > canvas {
+  position: fixed !important;
+}
+
+/* Widget host: scene clipped inside the weather card */
+.weatherfx-widget-host {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+.weatherfx-widget-host > div,
+.weatherfx-widget-host > canvas {
+  position: absolute !important;
+}
+
+/* Reduced motion: static gradient only, no rAF scene */
+.weatherfx-static {
+  position: absolute;
+  inset: 0;
+}

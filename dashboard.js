@@ -352,14 +352,26 @@ document.addEventListener("DOMContentLoaded", () => {
 			loTemp = Math.round(temp - 4);
 
 		const exactCondition = determineExactCondition(code, c.temperature_2m, wind, isDay);
-		const animationsHTML = generateWeatherAnimations(exactCondition, isDay);
+
+		// Animated weatherfx scene params (29 conditions) — null when module missing
+		const sceneParams = window.WeatherFXConditions
+			? window.WeatherFXConditions.mapToScene(code, c.temperature_2m, wind, isDay, data.utc_offset_seconds)
+			: null;
+		wfLastRender = { data, city, unit };
+		wfLastParams = sceneParams;
+		const useCanvas = wfSupported() && wfMode !== "off" && !!sceneParams;
+		const animationsHTML = useCanvas ? "" : generateWeatherAnimations(exactCondition, isDay);
+		const widgetSceneHTML =
+			useCanvas && wfMode === "widget" ? '<div id="weatherfx-widget-scene" class="weatherfx-widget-host"></div>' : "";
 
 		const blockEl = document.querySelector('.block[data-block-id="weather"]');
-		if (blockEl) blockEl.className = "block weather-block-active " + bgCls;
+		if (blockEl)
+			blockEl.className =
+				"block weather-block-active " + bgCls + (useCanvas && wfMode === "full" ? " weather-glass" : "");
 		$("weather-content").innerHTML = `
 <div class="weather-block-inner">
 <div class="weather-bg">
-${animationsHTML}
+${widgetSceneHTML || animationsHTML}
 </div>
 <div class="weather-top">
 <div class="weather-city-name">${city}</div>
@@ -376,11 +388,89 @@ ${animationsHTML}
 </div>`;
 		// Cache weather condition (background is always solid dark-blue)
 		applyWeatherColor(exactCondition, isDay, code);
+		wfRender(sceneParams);
 	};
 
 	// ===== WEATHER COLOR (caches condition only — background is solid CSS colour) =====
 	const applyWeatherColor = (condition, isDay, code) => {
 		setL({ cachedWeatherCode: code, cachedWeatherCondition: condition });
+	};
+
+	// ===== WEATHERFX ANIMATED SCENES (widget / full background) =====
+	// Backed by weatherfx/weatherfx.js (29 iOS-style animated conditions).
+	const WF = window.WeatherFX || null;
+	let wfMode = "widget"; // off | widget | full
+	let wfScene = null; // full-page background scene
+	let wfWidgetScene = null; // scene inside the weather widget
+	let wfSceneKey = "";
+	let wfLastParams = null;
+	let wfLastRender = null;
+
+	const wfSupported = () =>
+		!!WF && !!window.WeatherFXConditions && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+	const wfDestroyFull = () => {
+		if (wfScene) {
+			try {
+				wfScene.destroy();
+			} catch {}
+			wfScene = null;
+			wfSceneKey = "";
+		}
+		const host = $("weatherfx-fullbg");
+		if (host) host.remove();
+	};
+
+	const wfDestroyWidget = () => {
+		if (wfWidgetScene) {
+			try {
+				wfWidgetScene.destroy();
+			} catch {}
+			wfWidgetScene = null;
+		}
+	};
+
+	const wfEnsureFullHost = () => {
+		let host = $("weatherfx-fullbg");
+		if (!host) {
+			host = document.createElement("div");
+			host.id = "weatherfx-fullbg";
+			host.setAttribute("aria-hidden", "true");
+			document.body.prepend(host);
+		}
+		return host;
+	};
+
+	// (Re)apply scenes for the current mode. sceneParams=null tears everything down.
+	const wfRender = (sceneParams) => {
+		const active = wfSupported() && wfMode !== "off" && !!sceneParams;
+		const fullOn = active && wfMode === "full";
+		document.body.classList.toggle("weather-full-active", fullOn);
+		const wEl = document.querySelector('.block[data-block-id="weather"]');
+		if (wEl) {
+			wEl.classList.toggle("weather-glass", fullOn);
+			if (fullOn) wEl.setAttribute("data-rain-collider", "true");
+			else wEl.removeAttribute("data-rain-collider");
+		}
+		if (!active) {
+			wfDestroyFull();
+			wfDestroyWidget();
+			return;
+		}
+		if (wfMode === "full") {
+			wfDestroyWidget();
+			const key = sceneParams.mode + "|" + sceneParams.timeOfDay + "|" + sceneParams.intensity;
+			if (wfSceneKey !== key) {
+				wfDestroyFull();
+				wfScene = WF.createScene(wfEnsureFullHost(), sceneParams);
+				wfSceneKey = key;
+			}
+		} else {
+			wfDestroyFull();
+			wfDestroyWidget();
+			const host = $("weatherfx-widget-scene");
+			if (host) wfWidgetScene = WF.createScene(host, sceneParams);
+		}
 	};
 
 
@@ -416,6 +506,7 @@ ${animationsHTML}
 		const coords = await getCoords();
 		if (!coords) {
 			$("weather-content").innerHTML = '<div class="weather-error">Location unavailable</div>';
+			wfRender(null);
 			return;
 		}
 		try {
@@ -429,6 +520,7 @@ ${animationsHTML}
 			renderWeather(wr.data, city, unit);
 		} catch (e) {
 			$("weather-content").innerHTML = `<div class="weather-error">⚠️ ${e.message}</div>`;
+			wfRender(null);
 		}
 	};
 
@@ -1358,6 +1450,8 @@ ${i.image ? `<a href="${safeUrl(i.link)}" target="_blank" rel="noopener noreferr
 	// ===== INIT =====
 	const init = async () => {
 		await applyTheme();
+		const wb = await getS(["weatherBackground"]);
+		wfMode = wb.weatherBackground || "widget";
 		await restoreLayout();
 		await applyCustomBackground();
 		getS(["rssFeeds", "storiesFeeds", "storiesRssUrl"]).then((d) => {
@@ -1379,6 +1473,14 @@ ${i.image ? `<a href="${safeUrl(i.link)}" target="_blank" rel="noopener noreferr
 		loadAINews();
 		document.body.classList.add("ready");
 	};
+
+	// Live-apply the weather background setting without requiring a reload
+	chrome.storage.onChanged.addListener((changes, area) => {
+		if (area === "sync" && changes.weatherBackground) {
+			wfMode = changes.weatherBackground.newValue || "widget";
+			if (wfLastRender) renderWeather(wfLastRender.data, wfLastRender.city, wfLastRender.unit);
+		}
+	});
 
 	init();
 });

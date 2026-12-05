@@ -2,6 +2,23 @@ document.addEventListener("DOMContentLoaded", () => {
 	const $ = (id) => document.getElementById(id);
 	let tempUnit = "C";
 	let theme = "dark";
+	let weatherBackground = "widget";
+
+	// Weather background mode toggle (off | widget | full)
+	const applyWeatherBgUI = (v) => {
+		["off", "widget", "full"].forEach((val) => {
+			const btn = $("wb-" + val);
+			if (btn) btn.classList.toggle("active", val === v);
+		});
+	};
+	["off", "widget", "full"].forEach((val) => {
+		const btn = $("wb-" + val);
+		if (btn)
+			btn.addEventListener("click", () => {
+				weatherBackground = val;
+				applyWeatherBgUI(val);
+			});
+	});
 
 	const applyThemeUI = (t) => {
 		if (t === "light") {
@@ -121,10 +138,12 @@ document.addEventListener("DOMContentLoaded", () => {
 	// ===== LOAD SETTINGS =====
 	const loadSettings = () => {
 		chrome.storage.sync.get(
-			["searchEngine", "rssFeeds", "userShortcuts", "tempUnit", "storiesRssUrl", "storiesFeeds", "theme"],
+			["searchEngine", "rssFeeds", "userShortcuts", "tempUnit", "storiesRssUrl", "storiesFeeds", "theme", "weatherBackground"],
 			(d) => {
 				theme = d.theme || "dark";
 				applyThemeUI(theme);
+				weatherBackground = d.weatherBackground || "widget";
+				applyWeatherBgUI(weatherBackground);
 				$("search-engine").value = d.searchEngine || "https://www.google.com/search?q=";
 				tempUnit = d.tempUnit || "C";
 				if (tempUnit === "F") {
@@ -247,6 +266,7 @@ document.addEventListener("DOMContentLoaded", () => {
 					userShortcuts,
 					tempUnit,
 					theme,
+					weatherBackground,
 				},
 				() => {
 					chrome.storage.local.remove(["weatherCache", "wallpaperCache", "storiesCache", "quoteCache"]);
